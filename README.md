@@ -1,0 +1,140 @@
+<div align="center">
+
+# CALISSTA
+
+**Calibrated recommendations, in the retrieval phase.** Make a recommender's output
+match a target mix of concepts (genres, tags, categories) — *60% drama, 30% comedy,
+10% action* — by **steering a sparse autoencoder**, not by expensive post-hoc
+re-ranking.
+
+<!-- Badges light up once the repo is pushed and the package is published to PyPI. -->
+[![PyPI](https://img.shields.io/pypi/v/calissta.svg)](https://pypi.org/project/calissta/)
+[![CI](https://github.com/pdokoupil/CALISSTA/actions/workflows/ci.yml/badge.svg)](https://github.com/pdokoupil/CALISSTA/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Paper](https://img.shields.io/badge/paper-UMAP'26-b31b1b.svg)](https://doi.org/10.1145/3774935.3806154)
+[![OSF](https://img.shields.io/badge/OSF-reproducibility-blue.svg)](https://osf.io/8en5u)
+
+</div>
+
+Most calibration methods re-rank a large candidate pool after the fact — accurate
+but slow. `calissta` calibrates **during candidate retrieval**: it puts a sparse
+autoencoder (SAE) on your recommendation backbone, *steers* the user's sparse
+embedding toward each target concept (e.g. genre), decodes one candidate list per concept, and
+interleaves them with **D'Hondt** proportional allocation. In the paper this was
+~an order of magnitude faster than re-ranking calibration, at comparable or better
+calibration and relevance.
+
+> **Algorithm:** Patrik Dokoupil, Ludovico Boratto & Ladislav Peska (UMAP '26, see
+> [Citing](#citing)). **This implementation:** Patrik Dokoupil.
+> Full paper reproduction (training, all datasets, ablations) lives on
+> [OSF](https://osf.io/8en5u); this package is the streamlined, install-able library.
+
+## Install
+
+```bash
+pip install calissta                 # core (NumPy only)
+pip install "calissta[torch]"        # + the reference ELSA backbone & SAE
+```
+
+## Quick start
+
+You bring three things: a **backbone** (any recommender that encodes a user to a
+dense embedding and decodes back to item scores), an **SAE** on top of it, and your
+dataset's **concepts**. Then ask for a calibrated list:
+
+```python
+from calissta import CalisstaCalibrator, Concepts
+from calissta.steering import fit_steering_vectors
+
+# concepts: which items belong to which genre/tag/category, + a steering direction each
+s_g = fit_steering_vectors(item_sparse_embeddings, item_concept_matrix)   # (n_concepts, sae_dim)
+concepts = Concepts(concept_names, item_concept_matrix, s_g)
+
+cal = CalisstaCalibrator(backbone, sae, concepts)
+recs = cal.recommend(
+    user_history,                      # item indices the user interacted with
+    target_distribution=[0.6, 0.3, 0.1],
+    alpha=0.5,                         # calibration strength in [0, 1]
+    k=10,
+)
+```
+
+`python examples/quickstart.py` runs the whole pipeline on toy identity models
+(pure NumPy, <1 s) and shows the recommended list's concept mix tracking the target:
+
+```
+target D_u          ->  achieved concept mix over the top-10
+  [0.6, 0.3, 0.1]   ->  [0.6 0.3 0.1]
+```
+
+## Bring your own model (it's model-agnostic)
+
+The backbone and SAE are just two tiny protocols
+([`calissta.interfaces`](src/calissta/interfaces.py)) — encode/decode. The paper
+uses **ELSA** + an **SAE**, but anything works (matrix factorization, a neural
+recommender, …) as long as small embedding perturbations don't wreck its output.
+There is **no hard PyTorch dependency**; the reference ELSA/SAE ship in the
+`[torch]` extra, everything else is NumPy.
+
+```python
+class Backbone:            # yours
+    def encode(self, history): ...   # -> dense user embedding
+    def decode(self, dense):   ...   # -> scores over all items
+
+class SparseAutoencoder:   # yours
+    def encode(self, dense):          ...   # -> (sparse, context)
+    def decode(self, sparse, context): ...  # -> dense
+```
+
+## Any dataset (it's concept-agnostic)
+
+Calibration concepts are described entirely by the `Concepts` object: an
+`item_matrix` `M` (`n_concepts × n_items`, which items are in which concept) and a
+steering vector per concept. Genres for movies, tags for music, categories for
+products — same code, different `M`.
+
+`fit_steering_vectors(item_sparse_embeddings, M)` builds each concept's **contrastive**
+direction — `normalize(mean(items in concept) − mean(items not in concept))` — and
+orthogonalizes them. The item sparse
+embeddings can be **user-based (UB)** — ELSA item factors projected through the SAE
+encoder (what the paper used) — or **item-based (IB)** — one-hot items pushed through
+ELSA→SAE; you compute whichever and pass it in.
+
+## What you can tune
+
+- **`alpha`** — global calibration strength in `[0, 1]`.
+- **`alpha_mapping`** — how `alpha` becomes per-concept: `"discounted"` (default;
+  the paper's correction that steers rare concepts more and dominant ones less),
+  `"fixed"`, `"proportional"`, `"multiplied"`.
+- **`steer_mode`** — `"direction"` (default; `e + α_g·‖e‖·s_g`, the
+  `direction_orthogonalized` setting the paper's experiments used) or `"convex"`
+  (`(1-α)e + α·s_g`, Algorithm 1's pseudocode form).
+- **`n_candidates`**, **`k`**, **`exclude_seen`**.
+
+## How it works
+
+Steering happens in the SAE's **sparse, largely monosemantic** space, so pushing
+toward a concept is a clean, local edit. Each concept yields its own candidate
+list; D'Hondt then fills `k` seats so the concept composition matches `D_u`. See
+the [paper](https://doi.org/10.1145/3774935.3806154) for the algorithm, the
+history-aware `alpha` correction, complexity analysis, and experiments.
+
+## Citing
+
+If you use this software, please cite the paper (GitHub's "Cite this repository"
+reads [`CITATION.cff`](CITATION.cff)):
+
+```bibtex
+@inproceedings{dokoupil2026calissta,
+  author    = {Dokoupil, Patrik and Boratto, Ludovico and Peska, Ladislav},
+  title     = {CALISSTA: Calibrated Candidate Retrieval Using Sparse Autoencoders and Top-k Aggregation},
+  booktitle = {Proceedings of the 34th ACM Conference on User Modeling, Adaptation and Personalization},
+  series    = {UMAP '26}, pages = {345--350}, year = {2026},
+  doi       = {10.1145/3774935.3806154}
+}
+```
+
+## License
+
+MIT — see [`LICENSE`](LICENSE). Reproducibility artifacts are on
+[OSF](https://osf.io/8en5u).

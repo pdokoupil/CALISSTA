@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+# Distribution name on PyPI; import package is `calissta`.
+name = "calissta"
+version = "0.1.0"
+description = "Calibrated recommendations via sparse-autoencoder steering and top-k (D'Hondt) aggregation."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+    { name = "Patrik Dokoupil" },
+]
+keywords = [
+    "recommender-systems",
+    "calibration",
+    "sparse-autoencoders",
+    "beyond-accuracy",
+    "diversity",
+    "interpretability",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = ["numpy>=1.21"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+# Reference ELSA backbone + SAE (torch). The core is torch-free; bring your own model.
+torch = ["torch>=1.13"]
+
+[project.urls]
+Homepage = "https://github.com/pdokoupil/CALISSTA"
+Repository = "https://github.com/pdokoupil/CALISSTA"
+Paper = "https://doi.org/10.1145/3774935.3806154"
+Reproducibility = "https://osf.io/8en5u"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/calissta"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

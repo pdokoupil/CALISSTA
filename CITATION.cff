@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: calissta
+abstract: >-
+  Calibrated candidate retrieval via sparse-autoencoder steering and top-k
+  (D'Hondt) aggregation: make a recommender's concept mix match a target
+  distribution in the retrieval phase, model- and dataset-agnostic.
+# Authors of *this software* (the implementation). The algorithm's authors are in
+# `preferred-citation` below — please cite the paper, not the code.
+authors:
+  - family-names: Dokoupil
+    given-names: Patrik
+repository-code: "https://github.com/pdokoupil/CALISSTA"
+license: MIT
+type: software
+preferred-citation:
+  type: conference-paper
+  title: "CALISSTA: Calibrated Candidate Retrieval Using Sparse Autoencoders and Top-k Aggregation"
+  authors:
+    - family-names: Dokoupil
+      given-names: Patrik
+    - family-names: Boratto
+      given-names: Ludovico
+    - family-names: Peska
+      given-names: Ladislav
+  year: 2026
+  doi: "10.1145/3774935.3806154"
+  collection-title: "Proceedings of the 34th ACM Conference on User Modeling, Adaptation and Personalization"
+  collection-type: proceedings
+  publisher:
+    name: "Association for Computing Machinery"
+  start: 345
+  end: 350
+  conference:
+    name: "UMAP '26"
