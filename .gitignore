@@ -14,3 +14,4 @@ venv/
 data/
 checkpoints/
 *.ckpt
+BACKLOG.md
