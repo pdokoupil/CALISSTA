@@ -86,6 +86,41 @@ class SparseAutoencoder:   # yours
     def decode(self, sparse, context): ...  # -> dense
 ```
 
+## Reference models (the paper-reproduction path)
+
+Don't want to wire up your own? `calissta[torch]` ships clean
+implementations so you can run the whole thing:
+
+```python
+from calissta.models import ELSA, ELSABackbone, TopKSAE, SAEAdapter, item_sparse_embeddings_ub
+
+backbone = ELSABackbone(trained_elsa)       # ELSA scoring incl. ReLU(recon − interactions)
+sae      = SAEAdapter(trained_topk_sae)
+s_g      = fit_steering_vectors(item_sparse_embeddings_ub(trained_elsa, trained_sae), M)  # UB source
+```
+
+`examples/train_and_calibrate.py` trains ELSA + a Top-k SAE on synthetic data and
+calibrates end-to-end in a few seconds.
+
+> **Attribution.** Neither model is CALISSTA's contribution — please cite them if you
+> use them. **ELSA:** Vančura et al., *Scalable Linear Shallow Autoencoder for
+> Collaborative Filtering*, RecSys 2022. **SAE-for-CF:** Spišák et al., *From Knots to
+> Knobs: Towards Steerable Collaborative Filtering Using Sparse Autoencoders*
+> (arXiv:2601.11182, 2026), building on the k-sparse autoencoder (Makhzani & Frey 2013;
+> Gao et al. 2024).
+
+## Evaluation & reproduction
+
+`calissta.metrics` provides the paper's metrics: **`genre_exposure_error`** (GEE — the
+calibration metric: MAE between target and achieved concept exposure) and
+**`ndcg_at_k`** (relevance). Both are pure NumPy and take a produced recommendation
+list.
+
+To reproduce the paper's numbers, load the OSF checkpoints straight into the clean
+models — `load_elsa` / `load_sae` remap the original parameter names — and follow
+`examples/reproduce_ml25m.py` (ML25M preprocessing: ratings ≥ 4, users ≥ 5; genres
+from `movies.csv`). Artifacts live on [OSF](https://osf.io/8en5u).
+
 ## Any dataset (it's concept-agnostic)
 
 Calibration concepts are described entirely by the `Concepts` object: an

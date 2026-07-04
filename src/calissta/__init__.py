@@ -17,10 +17,11 @@ Using Sparse Autoencoders and Top-k Aggregation*, UMAP '26.
 https://doi.org/10.1145/3774935.3806154
 """
 
-from . import steering
+from . import metrics, steering
 from .aggregation import dhondt, dhondt_batch
 from .calibrator import CalisstaCalibrator
 from .interfaces import Backbone, Concepts, SparseAutoencoder
+from .metrics import genre_exposure_error, ndcg_at_k
 from .steering import (
     alpha_per_concept,
     fit_steering_vectors,
@@ -42,5 +43,8 @@ __all__ = [
     "steer",
     "dhondt",
     "dhondt_batch",
+    "metrics",
+    "genre_exposure_error",
+    "ndcg_at_k",
 ]
 __version__ = "0.1.0"
