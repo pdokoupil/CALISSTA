@@ -38,6 +38,37 @@ class CalisstaCalibrator:
         self.concepts = concepts
         self.beta = float(beta)
 
+    @classmethod
+    def from_pretrained(cls, source, device: str = "cpu", beta: float = 0.5) -> "CalisstaCalibrator":
+        """Build a ready calibrator from a bundle (needs ``calissta[torch]``).
+
+        ``source`` is a local directory (or a Hugging Face Hub repo id) containing
+        an ELSA checkpoint (``*elsa*.ckpt``), an SAE checkpoint (``*sae*.ckpt``), and
+        a ``concepts.npz`` (from :meth:`Concepts.save` — names, item matrix, fitted
+        steering vectors). Returns a :class:`CalisstaCalibrator` wired to the
+        reference ELSA backbone + SAE.
+        """
+        from pathlib import Path
+
+        from .models import ELSABackbone, SAEAdapter, load_elsa, load_sae
+
+        p = Path(source)
+        if not p.is_dir():
+            from huggingface_hub import snapshot_download
+
+            p = Path(snapshot_download(repo_id=str(source)))
+
+        def _find(tag: str) -> Path:
+            hits = [f for f in p.iterdir() if f.suffix == ".ckpt" and tag in f.name.lower()]
+            if not hits:
+                raise FileNotFoundError(f"no '*{tag}*.ckpt' checkpoint in {p}")
+            return hits[0]
+
+        elsa, _ = load_elsa(_find("elsa"), device)
+        sae, _ = load_sae(_find("sae"), device)
+        concepts = Concepts.load(p / "concepts.npz")
+        return cls(ELSABackbone(elsa, device), SAEAdapter(sae, device), concepts, beta=beta)
+
     def recommend(
         self,
         history,

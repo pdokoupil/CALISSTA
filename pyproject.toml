@@ -32,8 +32,10 @@ dependencies = ["numpy>=1.21"]
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
-# Reference ELSA backbone + SAE (torch). The core is torch-free; bring your own model.
-torch = ["torch>=1.13"]
+# Reference ELSA backbone + SAE, from_pretrained (torch). The core is torch-free.
+torch = ["torch>=1.13", "huggingface_hub>=0.20"]
+# Everything to run the ML25M example / retraining scripts.
+examples = ["torch>=1.13", "huggingface_hub>=0.20", "polars>=0.20", "pandas>=1.3", "scipy>=1.7"]
 
 [project.urls]
 Homepage = "https://github.com/pdokoupil/CALISSTA"

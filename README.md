@@ -32,9 +32,30 @@ calibration and relevance.
 ## Install
 
 ```bash
-pip install calissta                 # core (NumPy only)
-pip install "calissta[torch]"        # + the reference ELSA backbone & SAE
+pip install calissta                 # core — NumPy only, bring your own backbone/SAE
+pip install "calissta[torch]"        # + reference ELSA backbone & SAE, from_pretrained
+pip install "calissta[examples]"     # + everything to run the ML25M example (polars, …)
 ```
+
+| Extra | Adds | For |
+|---|---|---|
+| *(none)* | NumPy | the algorithm with your own models |
+| `[torch]` | torch, huggingface_hub | reference ELSA/SAE, `from_pretrained` |
+| `[examples]` | + polars, pandas, scipy | running the ML25M example & retraining scripts |
+
+## Zero-setup on MovieLens-25M
+
+With `calissta[torch]` and a published bundle (checkpoints + `concepts.npz`), one call
+gets you a ready calibrator:
+
+```python
+from calissta import CalisstaCalibrator
+
+cal = CalisstaCalibrator.from_pretrained("path/to/bundle")   # local dir or a HF repo id
+recs = cal.recommend(user_history, target_distribution=[0.6, 0.3, 0.1], alpha=0.5, k=10)
+```
+
+(Build a bundle from your own trained models with `examples/build_ml25m_bundle.py`.)
 
 ## Quick start
 
@@ -86,7 +107,7 @@ class SparseAutoencoder:   # yours
     def decode(self, sparse, context): ...  # -> dense
 ```
 
-## Reference models (the paper-reproduction path)
+## Reference models (running on real data)
 
 Don't want to wire up your own? `calissta[torch]` ships clean
 implementations so you can run the whole thing:
@@ -109,17 +130,29 @@ calibrates end-to-end in a few seconds.
 > (arXiv:2601.11182, 2026), building on the k-sparse autoencoder (Makhzani & Frey 2013;
 > Gao et al. 2024).
 
-## Evaluation & reproduction
+## Evaluation & the ML25M example
 
 `calissta.metrics` provides the paper's metrics: **`genre_exposure_error`** (GEE — the
 calibration metric: MAE between target and achieved concept exposure) and
 **`ndcg_at_k`** (relevance). Both are pure NumPy and take a produced recommendation
 list.
 
-To reproduce the paper's numbers, load the OSF checkpoints straight into the clean
-models — `load_elsa` / `load_sae` remap the original parameter names — and follow
-`examples/reproduce_ml25m.py` (ML25M preprocessing: ratings ≥ 4, users ≥ 5; genres
-from `movies.csv`). Artifacts live on [OSF](https://osf.io/8en5u).
+`examples/genre_calibration_ml25m.py` *demonstrates* the calibration/relevance
+trade-off on MovieLens-25M with the paper's checkpoints — Genre Exposure Error falls as
+calibration strength rises, at a relevance cost (editorial scenario, illustrative
+300-user sample; numbers vary with the sample):
+
+| alpha | GEE ↓ | nDCG@10 |
+|---|---|---|
+| 0.0 | 0.27 | 0.34 |
+| 0.6 | 0.19 | 0.28 |
+| 0.9 | 0.17 | 0.26 |
+
+This *mimics* the experiment; it is **not** an exact reproduction (different sample /
+seed / split). For the paper's exact numbers and full reproduction use
+[OSF](https://osf.io/8en5u). Get the models from OSF **or** retrain with the paper's
+config (`examples/train_elsa.py`, `examples/train_sae.py`); `load_elsa`/`load_sae`
+read both. See [`examples/README.md`](examples/README.md) for the runbook.
 
 ## Any dataset (it's concept-agnostic)
 
@@ -169,7 +202,22 @@ reads [`CITATION.cff`](CITATION.cff)):
 }
 ```
 
-## License
+## License & attribution
 
-MIT — see [`LICENSE`](LICENSE). Reproducibility artifacts are on
+The **`calissta` package is MIT-licensed** — see [`LICENSE`](LICENSE). That covers our
+code: the calibrator, steering, D'Hondt aggregation, metrics, and the reference-model
+code under `calissta.models`.
+
+The `examples/` and reference models **build on others' methods and data** — our code is
+an original (MIT) reimplementation, but please credit the sources:
+
+- **ELSA** backbone — Vančura et al., *Scalable Linear Shallow Autoencoder for
+  Collaborative Filtering*, RecSys 2022.
+- **SAE-for-CF** — Spišák et al., *From Knots to Knobs: Towards Steerable Collaborative
+  Filtering Using Sparse Autoencoders*, arXiv:2601.11182 (2026); k-sparse SAE: Makhzani &
+  Frey 2013, Gao et al. 2024.
+- **MovieLens-25M** (genre-calibration example) — GroupLens; **not redistributed** here (the
+  download script fetches it from GroupLens under their license).
+
+Reproducibility artifacts (trained checkpoints, full ablations) are on
 [OSF](https://osf.io/8en5u).

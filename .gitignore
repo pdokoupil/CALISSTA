@@ -9,3 +9,8 @@ dist/
 .venv/
 venv/
 .DS_Store
+
+# Example artifacts (data / model checkpoints)
+data/
+checkpoints/
+*.ckpt

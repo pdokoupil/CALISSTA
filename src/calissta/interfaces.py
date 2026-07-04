@@ -86,3 +86,17 @@ class Concepts:
     @property
     def n_items(self) -> int:
         return self.item_matrix.shape[1]
+
+    def save(self, path) -> None:
+        """Save concept names, item matrix, and steering vectors to a ``.npz``."""
+        np.savez(
+            path,
+            names=np.asarray(self.names, dtype=object),
+            item_matrix=self.item_matrix,
+            steering_vectors=self.steering_vectors,
+        )
+
+    @classmethod
+    def load(cls, path) -> "Concepts":
+        npz = np.load(path, allow_pickle=True)
+        return cls(list(npz["names"]), npz["item_matrix"], npz["steering_vectors"])

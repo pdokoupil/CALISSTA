@@ -5,7 +5,9 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
+from calissta import CalisstaCalibrator, Concepts
 from calissta.models import ELSA, TopKSAE, load_elsa, load_sae
+from calissta.steering import fit_steering_vectors
 
 
 def _save_original_style(tmp_path, state_dict, job_cfg, name):
@@ -36,3 +38,24 @@ def test_load_sae_remaps_and_picks_topk(tmp_path):
     assert isinstance(loaded, TopKSAE) and loaded.k == 4
     assert torch.allclose(loaded.enc_w, sae.enc_w)
     assert torch.allclose(loaded.dec_b, sae.dec_b)
+
+
+def test_from_pretrained_roundtrip(tmp_path):
+    n_items = 30
+    elsa = ELSA(n_items, 16)
+    sae = TopKSAE(16, 64, k=8)
+    # a bundle: elsa/sae ckpts (our-format state dicts) + concepts.npz
+    torch.save({"model_state_dict": elsa.state_dict(), "job_cfg": {"model_class": "ELSA"}},
+               tmp_path / "elsa.ckpt")
+    torch.save({"model_state_dict": sae.state_dict(), "job_cfg": {"model_class": "TopKSAE", "k": 8}},
+               tmp_path / "sae.ckpt")
+    M = np.zeros((3, n_items), dtype=bool)
+    for c in range(3):
+        M[c, c * 10:(c + 1) * 10] = True
+    from calissta.models import item_sparse_embeddings_ub
+    s_g = fit_steering_vectors(item_sparse_embeddings_ub(elsa, sae), M)
+    Concepts(["a", "b", "c"], M, s_g).save(tmp_path / "concepts.npz")
+
+    cal = CalisstaCalibrator.from_pretrained(tmp_path)
+    rec = cal.recommend([0, 1, 2], target_distribution=[0.6, 0.3, 0.1], alpha=0.7, k=10)
+    assert rec.size == 10 and len(set(rec.tolist())) == 10
